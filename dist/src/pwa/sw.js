@@ -22,7 +22,7 @@
  * setupOfflineNavigation({ fallbackUrl: '/dashboard' });
  * ```
  */
-import { precacheAndRoute } from 'workbox-precaching';
+import { matchPrecache, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { NetworkFirst } from 'workbox-strategies';
 // Precache only inside a service worker. Anywhere else (an SSR pass, a test, a
@@ -66,7 +66,7 @@ function defaultOfflineHtml(fallbackUrl) {
  * Call once, after importing this module, from the app's service worker.
  */
 export function setupOfflineNavigation(options = {}) {
-    const { fallbackUrl = '/', cacheName = 'app-navigations', networkTimeoutSeconds = 5, denylist = [/^\/api\//], allowlist, offlineHtml = defaultOfflineHtml(fallbackUrl), takeControl = true, } = options;
+    const { fallbackUrl = '/', cacheName = 'app-navigations', networkTimeoutSeconds = 5, denylist = [/^\/api\//], allowlist, offlineHtml = defaultOfflineHtml(fallbackUrl), takeControl = true, shellUrl, } = options;
     if (takeControl) {
         void self.skipWaiting();
         self.addEventListener('activate', (event) => {
@@ -81,9 +81,8 @@ export function setupOfflineNavigation(options = {}) {
             try {
                 const cache = await self.caches.open(cacheName);
                 const response = await fetch(new Request(fallbackUrl, { cache: 'reload' }));
-                if (response.ok) {
+                if (response.ok)
                     await cache.put(fallbackUrl, response);
-                }
             }
             catch {
                 // Offline during install — the runtime cache will fill in later.
@@ -104,9 +103,13 @@ export function setupOfflineNavigation(options = {}) {
             const cache = await self.caches.open(cacheName);
             const fallback = await cache.match(fallbackUrl, { ignoreSearch: true });
             const requestedPath = new URL(params.request.url).pathname;
+            // Never cached: the shell renders the asked URL in the browser, from the device's data.
+            const shell = shellUrl === undefined ? undefined : await matchPrecache(shellUrl);
             if (requestedPath === fallbackPath) {
-                return fallback ?? offlineResponse();
+                return fallback ?? shell ?? offlineResponse();
             }
+            if (shell)
+                return shell;
             // Redirect instead of serving the shell document at a foreign URL:
             // the browser re-navigates to `fallbackUrl`, whose cached document
             // hydrates at its own URL (no SSR/router location mismatch).

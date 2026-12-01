@@ -82,7 +82,9 @@ declare const declaredMounts: unique symbol;
  */
 export type StartService<Rpc, Session, Declared extends MountName = never> = {
     /** Build the plugin's part of one request's context (all of it but `services`). */
-    readonly context: (request: Request, signal: AbortSignal) => Promise<Omit<StartRequestContext<never, Rpc, Session>, 'services'>>;
+    readonly context: (request: Request, signal: AbortSignal, 
+    /** The request's id. `startServer` passes the one it logs and answers with; a new one is made when omitted. */
+    requestId?: string) => Promise<Omit<StartRequestContext<never, Rpc, Session>, 'services'>>;
     /** The resolved CORS policy for the rpc mount. */
     readonly cors: CorsPolicy;
     /** The declared mounts. */

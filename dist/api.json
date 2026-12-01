@@ -1,6 +1,6 @@
 {
   "package": "@arki/tanstack-start",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "entries": [
     {
       "subpath": ".",
@@ -158,6 +158,13 @@
     },
     {
       "subpath": "./error",
+      "name": "DevDiagnostics",
+      "kind": "function",
+      "signature": "export declare function DevDiagnostics({ error, componentStack, }: { error: unknown; componentStack?: string | undefined; }): import(\"react\").JSX.Element;",
+      "jsdocSummary": "The dev-only diagnostics block: the error, its causes, the server requests that logged an error since the page loaded (with `devTrace()` on the server) and a \"Copy for agent\" button. `RootErrorComponent` renders it in development; an app with its own error page renders it there, gated by `import.meta.env.DEV`."
+    },
+    {
+      "subpath": "./error",
       "name": "RootErrorComponent",
       "kind": "function",
       "signature": "export declare function RootErrorComponent({ error, info, reset, className }: RootErrorComponentProps): import(\"react\").JSX.Element;",
@@ -197,6 +204,13 @@
       "kind": "function",
       "signature": "export declare function getORPCUrl(): string;",
       "jsdocSummary": "Gets the base URL for oRPC based on environment."
+    },
+    {
+      "subpath": "./orpc/client",
+      "name": "isomorphicRpcLink",
+      "kind": "function",
+      "signature": "export declare function isomorphicRpcLink<TCtx extends ClientContext>(options: { readonly requestRpc: () => unknown; readonly browser: ClientLink<TCtx>; }): ClientLink<TCtx>;",
+      "jsdocSummary": "A link that serves a server render in-process and the browser over HTTP, so one oRPC client (and one set of query keys) works in route loaders on both sides."
     },
     {
       "subpath": "./orpc/client",
@@ -391,7 +405,7 @@
       "subpath": "./pwa",
       "name": "CreatePwaPluginOptions",
       "kind": "type",
-      "signature": "export type CreatePwaPluginOptions = { /** * Web App Manifest. Pass `false` (default) to keep an app-owned manifest * as the single source of truth. */ manifest?: Partial<ManifestOptions> | false; /** * Workbox precache glob patterns, resolved inside `.output/public`. * @default ['**\\/*.{js,css,html,woff,woff2}'] */ globPatterns?: string[]; /** * Source directory for the SW file, relative to project root. * @default 'src' */ srcDir?: string; /** * SW filename inside `srcDir`. * @default 'service-worker.ts' */ filename?: string; /** * Additional `injectManifest` overrides. */ injectManifest?: InjectManifestOverrides; };",
+      "signature": "export type CreatePwaPluginOptions = { /** * Web App Manifest. Pass `false` (default) to keep an app-owned manifest * as the single source of truth. */ manifest?: Partial<ManifestOptions> | false; /** * Workbox precache glob patterns, resolved inside `.output/public`. * @default ['**\\/*.{js,css,html,woff,woff2}'] */ globPatterns?: string[]; /** * Source directory for the SW file, relative to project root. * @default 'src' */ srcDir?: string; /** * SW filename inside `srcDir`. * @default 'service-worker.ts' */ filename?: string; /** * Additional `injectManifest` overrides. */ injectManifest?: InjectManifestOverrides; /** * A user-free page of the app (a route with `ssr: false`) to precache with the built files. Pass * the same URL to `setupOfflineNavigation({ shellUrl })` in the service worker. Precached, it * survives `clearCachesOnUserChange` (which keeps only the precache) and is fetched again exactly * when the build changes: its revision is a hash of every other precached file. */ shellUrl?: string; };",
       "jsdocSummary": ""
     },
     {
@@ -461,7 +475,7 @@
       "subpath": "./pwa/sw",
       "name": "OfflineNavigationOptions",
       "kind": "type",
-      "signature": "export type OfflineNavigationOptions = { /** * URL of the document served when an offline navigation targets a page * that has never been cached. This is the \"app shell\": it is warmed into * the navigation cache at SW install time, and offline requests for * unknown URLs are redirected to it so the client router hydrates at a * URL whose document actually exists in the cache. * @default '/' */ fallbackUrl?: string; /** * Cache storage name for navigation documents. * @default 'app-navigations' */ cacheName?: string; /** * How long the network gets before NetworkFirst falls back to the cached * copy of the page (slow/flaky connections). * @default 5 */ networkTimeoutSeconds?: number; /** * Navigations whose URL (pathname + search) matches any of these patterns * bypass the offline handler entirely. API routes and auth flows must * never be answered with a cached HTML document. * @default [/^\\/api\\//] */ denylist?: RegExp[]; /** * Optional allowlist — when provided, only matching navigations are * handled. Useful to scope offline support to the app surface and leave * marketing pages on plain network behaviour. */ allowlist?: RegExp[]; /** * HTML served as the last resort, when even the fallback document is not * cached (e.g. first install raced an offline window). Override to brand * it; the default is a minimal neutral page linking to `fallbackUrl`. */ offlineHtml?: string; /** * When true (default), the SW calls `skipWaiting()` and `clients.claim()` * so a fresh install immediately controls open pages — required for the * very first offline window after install, and the documented contract * for vite-plugin-pwa's `registerType: 'autoUpdate'` with * `strategies: 'injectManifest'`. Pass `false` to manage activation * yourself. * @default true */ takeControl?: boolean; };",
+      "signature": "export type OfflineNavigationOptions = { /** * URL of the document served when an offline navigation targets a page * that has never been cached. This is the \"app shell\": it is warmed into * the navigation cache at SW install time, and offline requests for * unknown URLs are redirected to it so the client router hydrates at a * URL whose document actually exists in the cache. * @default '/' */ fallbackUrl?: string; /** * Cache storage name for navigation documents. * @default 'app-navigations' */ cacheName?: string; /** * How long the network gets before NetworkFirst falls back to the cached * copy of the page (slow/flaky connections). * @default 5 */ networkTimeoutSeconds?: number; /** * Navigations whose URL (pathname + search) matches any of these patterns * bypass the offline handler entirely. API routes and auth flows must * never be answered with a cached HTML document. * @default [/^\\/api\\//] */ denylist?: RegExp[]; /** * Optional allowlist — when provided, only matching navigations are * handled. Useful to scope offline support to the app surface and leave * marketing pages on plain network behaviour. */ allowlist?: RegExp[]; /** * HTML served as the last resort, when even the fallback document is not * cached (e.g. first install raced an offline window). Override to brand * it; the default is a minimal neutral page linking to `fallbackUrl`. */ offlineHtml?: string; /** * When true (default), the SW calls `skipWaiting()` and `clients.claim()` * so a fresh install immediately controls open pages — required for the * very first offline window after install, and the documented contract * for vite-plugin-pwa's `registerType: 'autoUpdate'` with * `strategies: 'injectManifest'`. Pass `false` to manage activation * yourself. * @default true */ takeControl?: boolean; /** * A user-free page of the app (a route with `ssr: false`) served for any navigation that fails and * was never cached, at the asked URL: the client router renders that URL from what the device keeps * (a persisted query cache). Without it such a navigation redirects to `fallbackUrl`. Read from * the precache: pass the same URL to `createPwaPlugin({ shellUrl })`, which precaches it with the * build, so it outlives `clearCachesOnUserChange` and is refreshed on every service worker update. */ shellUrl?: string; };",
       "jsdocSummary": ""
     },
     {
@@ -612,6 +626,13 @@
       "jsdocSummary": "Register a Sentry-compatible capture handler. Called by the opt-in `initSentryClient` / `initSentryServer` helpers after `Sentry.init`."
     },
     {
+      "subpath": "./sentry/browser",
+      "name": "Sentry",
+      "kind": "unknown",
+      "signature": "export * from '@sentry/browser'; export { init } from './sdk'; export { captureReactException, reactErrorHandler } from './error'; export { Profiler, withProfiler, useProfiler } from './profiler'; export type { ErrorBoundaryProps, FallbackRender } from './errorboundary'; export { ErrorBoundary, withErrorBoundary } from './errorboundary'; export { createReduxEnhancer } from './redux'; export { reactRouterV3BrowserTracingIntegration } from './reactrouterv3'; export { tanstackRouterBrowserTracingIntegration } from './tanstackrouter'; export { withSentryRouting, reactRouterV4BrowserTracingIntegration, reactRouterV5BrowserTracingIntegration, } from './reactrouter'; export { reactRouterV6BrowserTracingIntegration, withSentryReactRouterV6Routing, wrapUseRoutesV6, wrapCreateBrowserRouterV6, wrapCreateMemoryRouterV6, } from './reactrouterv6'; export { reactRouterV7BrowserTracingIntegration, withSentryReactRouterV7Routing, wrapCreateBrowserRouterV7, wrapCreateMemoryRouterV7, wrapUseRoutesV7, } from './reactrouterv7'; export { reactRouterBrowserTracingIntegration, wrapReactRouterRouting, wrapCreateBrowserRouter, wrapCreateMemoryRouter, wrapUseRoutes, } from './reactrouter.compat'; //# sourceMappingURL=index.d.ts.map",
+      "jsdocSummary": ""
+    },
+    {
       "subpath": "./sentry/client",
       "name": "initSentryClient",
       "kind": "function",
@@ -623,13 +644,6 @@
       "name": "InitSentryClientOptions",
       "kind": "type",
       "signature": "export type InitSentryClientOptions = { /** * Sentry DSN. When missing, empty, whitespace-only, or malformed, * `initSentryClient` is a silent no-op. Typically set via * `import.meta.env.VITE_SENTRY_DSN`. */ dsn?: string | null; /** * Sentry environment tag (e.g. 'production', 'staging'). Defaults to * `import.meta.env.MODE`. */ environment?: string; /** * App release identifier (e.g. git SHA). Optional but recommended in * production for correlating events to deploys. */ release?: string; /** * Tracing sample rate in [0, 1]. Defaults to `1.0` in dev and `0.1` * in production. */ tracesSampleRate?: number; /** * Session replay sample rate in [0, 1]. Defaults to `0`. Set to a small * value (e.g. `0.1`) in production if you want session replays. */ replaysSessionSampleRate?: number; /** * Replay-on-error sample rate in [0, 1]. Defaults to `1.0` (always * record replays for errored sessions). Costs nothing if * `replaysSessionSampleRate` is also 0 — replays only kick in on error. */ replaysOnErrorSampleRate?: number; /** * Extra integrations to merge with the defaults. Useful for adding * `replayIntegration()`, `feedbackIntegration()`, etc. */ integrations?: Integration[]; };",
-      "jsdocSummary": ""
-    },
-    {
-      "subpath": "./sentry/client",
-      "name": "Sentry",
-      "kind": "unknown",
-      "signature": "export * from '@sentry/browser'; export { init } from './sdk'; export { captureReactException, reactErrorHandler } from './error'; export { Profiler, withProfiler, useProfiler } from './profiler'; export type { ErrorBoundaryProps, FallbackRender } from './errorboundary'; export { ErrorBoundary, withErrorBoundary } from './errorboundary'; export { createReduxEnhancer } from './redux'; export { reactRouterV3BrowserTracingIntegration } from './reactrouterv3'; export { tanstackRouterBrowserTracingIntegration } from './tanstackrouter'; export { withSentryRouting, reactRouterV4BrowserTracingIntegration, reactRouterV5BrowserTracingIntegration, } from './reactrouter'; export { reactRouterV6BrowserTracingIntegration, withSentryReactRouterV6Routing, wrapUseRoutesV6, wrapCreateBrowserRouterV6, wrapCreateMemoryRouterV6, } from './reactrouterv6'; export { reactRouterV7BrowserTracingIntegration, withSentryReactRouterV7Routing, wrapCreateBrowserRouterV7, wrapCreateMemoryRouterV7, wrapUseRoutesV7, } from './reactrouterv7'; export { reactRouterBrowserTracingIntegration, wrapReactRouterRouting, wrapCreateBrowserRouter, wrapCreateMemoryRouter, wrapUseRoutes, } from './reactrouter.compat'; //# sourceMappingURL=index.d.ts.map",
       "jsdocSummary": ""
     },
     {
@@ -683,6 +697,41 @@
     },
     {
       "subpath": "./server",
+      "name": "devTrace",
+      "kind": "function",
+      "signature": "export declare function devTrace(options?: DevTraceOptions): DevTrace;",
+      "jsdocSummary": "A development log channel that keeps recent records grouped by request."
+    },
+    {
+      "subpath": "./server",
+      "name": "DevTrace",
+      "kind": "type",
+      "signature": "export type DevTrace = Sink & { /** The kept requests, newest first. The process bucket comes first when it has records. */ readonly requests: () => readonly DevTraceRequest[]; /** One request's records, or `undefined` when it logged nothing or was evicted. */ readonly request: (requestId: string) => DevTraceRequest | undefined; };",
+      "jsdocSummary": "The trace channel. Pass it to `configure()` as a channel and to `startServer(app, { trace })`. Development only: it keeps causes and log lines that a production answer must never show."
+    },
+    {
+      "subpath": "./server",
+      "name": "DevTraceOptions",
+      "kind": "type",
+      "signature": "export type DevTraceOptions = { /** How many requests to keep. Older ones are dropped first. Default 50. */ readonly requests?: number; /** How many records to keep per request. Later records push out earlier ones. Default 300. */ readonly recordsPerRequest?: number; };",
+      "jsdocSummary": "Options of {@link devTrace}."
+    },
+    {
+      "subpath": "./server",
+      "name": "DevTraceRecord",
+      "kind": "type",
+      "signature": "export type DevTraceRecord = { readonly time: number; readonly level: number; readonly levelName: string; readonly category: string; readonly message: string; /** The OpenTelemetry trace id, when a tracer was active. */ readonly traceId?: string; readonly line: string; };",
+      "jsdocSummary": "One log record kept by `devTrace()`. `line` is the record as the JSON formatter writes it."
+    },
+    {
+      "subpath": "./server",
+      "name": "DevTraceRequest",
+      "kind": "type",
+      "signature": "export type DevTraceRequest = { /** The request id, also sent as the `x-request-id` response header. `process` holds records outside any request. */ readonly requestId: string; readonly method?: string; readonly path?: string; readonly startedAt: number; /** The response status, once the response is ready. */ readonly status?: number; /** The highest level seen. */ readonly level: number; /** Records dropped because the request logged more than the limit. */ readonly dropped: number; readonly records: readonly DevTraceRecord[]; };",
+      "jsdocSummary": "The records of one request (or of the process, outside any request), oldest first."
+    },
+    {
+      "subpath": "./server",
       "name": "StartHandler",
       "kind": "type",
       "signature": "export type StartHandler<Context> = (request: Request, options: { readonly context: Context; }) => Response | Promise<Response>;",
@@ -692,7 +741,7 @@
       "subpath": "./server",
       "name": "startServer",
       "kind": "function",
-      "signature": "export declare function startServer<Services extends ServiceRecord, Rpc, Session>(app: DotAppLifecycle<WithStart<Services, Rpc, Session>, Failure, Failure, UnitPhases>, options?: StartServerOptions<StartRequestContext<WithStart<Services, Rpc, Session>, Rpc, Session>>): StartServer;",
+      "signature": "export declare function startServer<Services extends ServiceRecord, Rpc, Session>(app: StartApp<Services, Rpc, Session>, options?: StartServerOptions<StartRequestContext<WithStart<Services, Rpc, Session>, Rpc, Session>>): StartServer; ; export declare function startServer<Services extends ServiceRecord, Rpc, Session>(build: () => StartApp<Services, Rpc, Session>, options?: StartServerOptions<StartRequestContext<WithStart<Services, Rpc, Session>, Rpc, Session>>): StartServer;",
       "jsdocSummary": "The server entry of a Dot app on TanStack Start. Pass the result to `createServerEntry`."
     },
     {
@@ -706,7 +755,7 @@
       "subpath": "./server",
       "name": "StartServerOptions",
       "kind": "type",
-      "signature": "export type StartServerOptions<Context> = { /** `import.meta.hot`: dispose the old app before a hot update starts the new one. */ readonly hot?: RuntimeOptions['hot']; /** * Boot the app when the server is created, not on the first request * (`createAppRuntime`'s `eager`). Pass `env.NODE_ENV === 'production'`: a * production server pays no boot on its first request and shows a boot * failure at process start. Leave it off in dev, where Vite re-runs the module. */ readonly eager?: RuntimeOptions['eager']; /** Start's handler. Defaults to `createStartHandler(defaultStreamHandler)`. */ readonly handler?: StartHandler<Context>; /** * The built client directory (Vite's `dist/client/`), as a URL ending in `/`. * Defaults to `../client/` next to the running server script (`dist/server/server.js`). */ readonly client?: URL; };",
+      "signature": "export type StartServerOptions<Context> = { /** `import.meta.hot`: dispose the old app before a hot update starts the new one. */ readonly hot?: RuntimeOptions['hot']; /** * The server entry's `import.meta.url` (`createAppRuntime`'s `owner`). A re-run of the entry * disposes the old app before the new one starts, even when the dev server calls no * `hot.dispose` (Nitro's dev worker does not). */ readonly owner?: RuntimeOptions['owner']; /** * Boot the app when the server is created, not on the first request * (`createAppRuntime`'s `eager`). Pass `env.NODE_ENV === 'production'`: a * production server pays no boot on its first request and shows a boot * failure at process start. Leave it off in dev, where Vite re-runs the module. */ readonly eager?: RuntimeOptions['eager']; /** Start's handler. Defaults to `createStartHandler(defaultStreamHandler)`. */ readonly handler?: StartHandler<Context>; /** * The built client directory (Vite's `dist/client/`), as a URL ending in `/`. * Defaults to `../client/` next to the running server script (`dist/server/server.js`). */ readonly client?: URL; /** * Development diagnostics, from `devTrace()` (the same object the app adds to * `configure()` as a channel). With it, each request runs in a log context * carrying `requestId` and answers with an `x-request-id` header; a boot * failure answers with its full cause chain, fix hint and server log (an HTML * page for a browser, JSON otherwise); and `GET /__arki/trace` lists recent * requests with their log records (`/__arki/trace/<requestId>` for one). * Refused when `NODE_ENV` is `production`: it shows causes and log lines. */ readonly trace?: DevTrace | undefined; };",
       "jsdocSummary": "Options of {@link startServer}."
     },
     {
@@ -718,9 +767,16 @@
     },
     {
       "subpath": "./server-error-overlay",
+      "name": "ServerErrorOverlayOptions",
+      "kind": "type",
+      "signature": "export type ServerErrorOverlayOptions = { /** The `devTrace()` given to `startServer`: the dev page then shows and copies the request's server log. */ readonly trace?: DevTrace | undefined; };",
+      "jsdocSummary": "Options of {@link withServerErrorOverlay}."
+    },
+    {
+      "subpath": "./server-error-overlay",
       "name": "withServerErrorOverlay",
       "kind": "function",
-      "signature": "export declare function withServerErrorOverlay<Rest extends readonly unknown[]>(handler: FetchHandler<Rest>): (request: Request, ...rest: Rest) => Promise<Response>;",
+      "signature": "export declare function withServerErrorOverlay<Rest extends readonly unknown[]>(handler: FetchHandler<Rest>, options?: ServerErrorOverlayOptions): (request: Request, ...rest: Rest) => Promise<Response>;",
       "jsdocSummary": ""
     },
     {

@@ -8,7 +8,7 @@ The long form of [llms.txt](../llms.txt). When they disagree, the entry files un
 2. Each `exports` key is one entry. Browser entries and Node entries are separate. The `exports` map says which is which.
 3. `createOrpcUtils(contract, client)` builds TanStack Query utils from the contract value. Keys come from oRPC itself, so the cache is shared with `createTanstackQueryUtils`.
 4. `useKeysetQuery` pages a list over the `pageInput` / `page` contract of `@arki/contracts`. `useOptimisticMutation` records typed cache edits and runs them with rollback.
-5. `startServer(app)` is the server entry of a Dot app. `tanstackStart()` from `./dot` is its entrypoint plugin.
+5. `startServer(app)` is the server entry of a Dot app. `tanstackStart()` from `./dot` is its entrypoint plugin. `startServer(() => app)` builds the app at boot instead, for an app whose build reads the env.
 6. `./vite` holds three Vite plugins that move work from request time to build time.
 
 ## Task map
@@ -52,10 +52,19 @@ console.log(withForwardedProto(proxied).url);
 
 ### Start Sentry
 
-1. Call `initSentryClient({ dsn })` at the top of the client entry, before the router import.
+1. Call `initSentryClient({ dsn })` at the top of the client entry, before the router import. It returns at once: the SDK loads after the page's `load` event and an idle moment, and errors from before that (through `captureException` or uncaught) are kept, up to 50, and sent when it loads.
 2. Call `initSentryServer({ dsn })` at the top of the server entry, before other imports.
 
+### See why a request failed in development
+
+1. Create `devTrace()` when `NODE_ENV` is not `production`. Add it to `configure()` as a channel next to `stdout`.
+2. Pass it to `startServer(app, { trace })` and to `withServerErrorOverlay(handler, { trace })`.
+3. Open the failing page. A boot failure or a thrown error shows the cause chain, the fix hint and the request's log lines. Press **Copy for agent** and paste the report.
+4. For a request that did not render a page (an oRPC call, a cron), read `GET /__arki/trace` or the devtools "Server trace" tab. Find a request by its `x-request-id` header with `GET /__arki/trace/<id>`.
+
 ## Rules that bite
+
+- `startServer({ trace })` throws when `NODE_ENV` is `production`. Pass `undefined` there.
 
 - The contract module must not pull server code. Its schemas ship to the browser.
 - A contract key named `key`, `queryOptions` or one with `.` is refused when the utils are built.

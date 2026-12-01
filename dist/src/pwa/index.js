@@ -30,80 +30,105 @@
  *   the limit fails `vite build`. 4 MiB covers real-world heavy entry
  *   chunks (a large app's main chunk is often ~2.5 MB) while still flagging genuine bloat.
  */
+import { createHash } from 'node:crypto';
 import { copyFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { VitePWA } from 'vite-plugin-pwa';
+import { z } from 'zod';
+import { assert } from '@arki/schema';
 import { LAZY_CHUNK_IGNORES } from './lazy-ignores.js';
 const fileExists = async (path) => (await stat(path).catch(() => null)) !== null;
 /**
- * Copy the compiled service worker into Nitro's served output.
+ * The one part of vite-plugin-pwa's plugin API this module calls. The API sits on the
+ * `vite-plugin-pwa` plugin's untyped `api` field, so it is checked at runtime.
+ */
+const pwaApiSchema = z.object({ generateSW: z.function({ input: [], output: z.promise(z.void()) }) });
+/**
+ * Build the final service worker and place it in Nitro's served output, before Nitro reads it.
  *
- * vite-plugin-pwa writes the built SW to Vite's `outDir` (`dist/`), but
- * every TanStack Start app in this monorepo serves `.output/public/`
- * (assembled by Nitro) — without this sync the SW registration 404s in
- * production and the whole PWA layer (offline, push) silently never
+ * vite-plugin-pwa writes the built SW to Vite's `outDir` (`dist/`), but every TanStack Start app
+ * in this monorepo serves `.output/public/` (assembled by Nitro) — without this step the SW
+ * registration 404s in production and the whole PWA layer (offline, push) silently never
  * activates. Same impedance mismatch as the `globDirectory` note above.
  *
- * Runs as a sequential post `closeBundle` so it executes after
- * vite-plugin-pwa's own SW build in the final build pass; earlier passes
- * (before `.output/public` exists) no-op.
+ * Timing is the whole point. Nitro's build runs: client and SSR environments, then copies
+ * `public/` into `.output/public`, then builds the `nitro` environment, whose public-asset table
+ * records each file's size and etag; the server sends that size as `content-length`. The SW's
+ * precache must list the `public/` files, so it is only final after that copy, and it must be
+ * in place before the table is read. The `nitro` environment's `buildStart` is the one moment
+ * between the two. (vite-plugin-pwa's own `closeBundle` also builds the SW, but after every
+ * environment, too late for the table: browsers then got a cut-off script and no SW installed.)
  */
-function createSwOutputSyncPlugin(filename) {
-    const swFileName = filename.replace(/\.[cm]?[jt]sx?$/, '.js');
+function createSwOutputSyncPlugin(swFileName, pwaApi) {
     let root = '';
     let outDir = 'dist';
     return {
         name: 'arki:pwa-sw-output-sync',
         apply: 'build',
+        applyToEnvironment: environment => environment.name === 'nitro',
         configResolved(config) {
             root = config.root;
             outDir = config.build.outDir;
         },
-        closeBundle: {
-            sequential: true,
-            order: 'post',
-            async handler() {
-                const publicDir = path.resolve(root, '.output/public');
-                if (!(await fileExists(publicDir)))
-                    return;
-                // vite-plugin-pwa resolves the SW against the client build's outDir;
-                // check both the configured outDir and the conventional `dist/`.
-                const candidates = [path.resolve(root, outDir, swFileName), path.resolve(root, 'dist', swFileName)];
-                for (const source of candidates) {
-                    if (!(await fileExists(source)))
-                        continue;
-                    await copyFile(source, path.resolve(publicDir, swFileName));
-                    const mapSource = `${source}.map`;
-                    if (await fileExists(mapSource)) {
-                        await copyFile(mapSource, path.resolve(publicDir, `${swFileName}.map`));
-                    }
-                    return;
+        async buildStart() {
+            const publicDir = path.resolve(root, '.output/public');
+            if (!(await fileExists(publicDir)))
+                return;
+            assert(pwaApi, pwaApiSchema, { at: 'vite-plugin-pwa api' });
+            await pwaApi.generateSW();
+            // vite-plugin-pwa resolves the SW against the client build's outDir;
+            // check both the configured outDir and the conventional `dist/`.
+            const candidates = [path.resolve(root, outDir, swFileName), path.resolve(root, 'dist', swFileName)];
+            for (const source of candidates) {
+                if (!(await fileExists(source)))
+                    continue;
+                await copyFile(source, path.resolve(publicDir, swFileName));
+                const mapSource = `${source}.map`;
+                if (await fileExists(mapSource)) {
+                    await copyFile(mapSource, path.resolve(publicDir, `${swFileName}.map`));
                 }
-            },
+                return;
+            }
+            this.error(`[arki:pwa] built ${swFileName} not found in ${candidates.join(' or ')}`);
         },
     };
 }
 export { LAZY_CHUNK_IGNORES, MERMAID_DIAGRAM_IGNORES, SHIKI_LANG_IGNORES, SHIKI_THEME_IGNORES, } from './lazy-ignores.js';
 export function createPwaPlugin(options = {}) {
-    const { manifest = false, globPatterns = ['**/*.{js,css,html,woff,woff2}'], srcDir = 'src', filename = 'service-worker.ts', injectManifest = {}, } = options;
+    const { manifest = false, globPatterns = ['**/*.{js,css,html,woff,woff2}'], srcDir = 'src', filename = 'service-worker.ts', injectManifest = {}, shellUrl, } = options;
     const { globIgnores = [...LAZY_CHUNK_IGNORES], maximumFileSizeToCacheInBytes = 4 * 1024 * 1024, ...restInjectManifest } = injectManifest;
-    return [
-        ...VitePWA({
-            registerType: 'autoUpdate',
-            injectRegister: false,
-            strategies: 'injectManifest',
-            srcDir,
-            filename,
-            manifest,
-            injectManifest: {
-                globDirectory: '.output/public',
-                globPatterns,
-                globIgnores,
-                maximumFileSizeToCacheInBytes,
-                ...restInjectManifest,
-            },
-        }),
-        createSwOutputSyncPlugin(filename),
-    ];
+    const swFileName = filename.replace(/\.[cm]?[jt]sx?$/, '.js');
+    const pwaPlugins = VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: false,
+        strategies: 'injectManifest',
+        srcDir,
+        filename,
+        manifest,
+        injectManifest: {
+            globDirectory: '.output/public',
+            globPatterns,
+            // The SW sits in `.output/public` next to the files it precaches; it must never list itself.
+            globIgnores: [...globIgnores, swFileName],
+            maximumFileSizeToCacheInBytes,
+            ...restInjectManifest,
+            // The shell's HTML names the build's hashed files, so it changes when they do.
+            ...(shellUrl === undefined
+                ? {}
+                : {
+                    manifestTransforms: [
+                        entries => {
+                            const revision = createHash('sha256')
+                                .update(entries.map(entry => `${entry.url} ${entry.revision ?? ''}`).join('\n'))
+                                .digest('hex')
+                                .slice(0, 16);
+                            return { manifest: [...entries, { url: shellUrl, revision, size: 0 }], warnings: [] };
+                        },
+                    ],
+                }),
+        },
+    });
+    const pwaApi = pwaPlugins.find(plugin => plugin.name === 'vite-plugin-pwa')?.api;
+    return [...pwaPlugins, createSwOutputSyncPlugin(swFileName, pwaApi)];
 }
 //# sourceMappingURL=index.js.map

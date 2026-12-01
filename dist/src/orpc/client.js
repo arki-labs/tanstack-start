@@ -74,6 +74,38 @@ export function createORPCReact(contract, config = {}) {
     return { client, orpc: createOrpcUtils(contract, client) };
 }
 /**
+ * A link that serves a server render in-process and the browser over HTTP, so one oRPC client (and one
+ * set of query keys) works in route loaders on both sides.
+ *
+ * During a server render `requestRpc()` returns the request's in-process client (`context.rpc`, already
+ * bound to the visitor's cookie), and the call goes straight to it: no HTTP round trip to the app's own
+ * `/api` mount, and no cookie forwarding. In the browser it returns `null` (or `undefined`) and `browser`
+ * makes the call. `requestRpc` may also return a promise of the client, for an app that builds it per
+ * request on demand (a gateway's `rpc.client(headers)`). Build `requestRpc` in the app with
+ * `createIsomorphicFn` so the server branch never reaches the browser bundle:
+ *
+ * @example
+ * const requestRpc = createIsomorphicFn()
+ *   .server(() => getGlobalStartContext()?.rpc ?? null)
+ *   .client(() => null);
+ * const link = isomorphicRpcLink({ requestRpc, browser: new RPCLink({ url: '/api/orpc' }) });
+ * export const rpcClient: ContractRouterClient<typeof rpcContract> = createORPCClient(link);
+ */
+export function isomorphicRpcLink(options) {
+    return {
+        async call(path, input, callOptions) {
+            const rpc = await options.requestRpc();
+            if (rpc === undefined || rpc === null)
+                return options.browser.call(path, input, callOptions);
+            const procedure = path.reduce((node, key) => child(node, key), rpc);
+            if (!isClient(procedure))
+                throw new TypeError(`The request's rpc has no procedure at ${path.join('.')}`);
+            // The in-process client carries its own (request) context; only the abort signal crosses over.
+            return procedure(input, { signal: callOptions.signal });
+        },
+    };
+}
+/**
  * Gets the base URL for oRPC based on environment.
  *
  * - Browser: returns relative URL `/api/orpc`

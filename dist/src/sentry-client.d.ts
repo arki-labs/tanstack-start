@@ -2,9 +2,14 @@
  * Browser-side Sentry initialization for TanStack Start apps.
  *
  * Call once at the top of `src/entry-client.tsx`, BEFORE importing the
- * router. Order matters: Sentry instruments globals (fetch, history,
- * unhandled errors) when `init()` runs, and anything imported earlier
- * is missed.
+ * router.
+ *
+ * The SDK loads late, on purpose. `initSentryClient` returns at once and
+ * imports `@sentry/react` only after the page's `load` event and an idle
+ * moment, so the SDK (about 100 KB) never competes with the page's own first
+ * requests, and a page without a DSN never downloads it. Until it loads,
+ * errors sent through `captureException` (`./sentry/bridge`) and uncaught
+ * errors and rejections are kept, up to 50, and sent once Sentry is ready.
  *
  * Sentry is **opt-in via DSN**. When `dsn` is missing, empty, whitespace-only,
  * or causes `Sentry.init` to throw (e.g. malformed URL), `initSentryClient`
@@ -53,5 +58,4 @@ export type InitSentryClientOptions = {
     integrations?: Integration[];
 };
 export declare function initSentryClient(options: InitSentryClientOptions): void;
-export * as Sentry from '@sentry/react';
 //# sourceMappingURL=sentry-client.d.ts.map

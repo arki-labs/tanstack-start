@@ -98,6 +98,13 @@ export type CreatePwaPluginOptions = {
      * Additional `injectManifest` overrides.
      */
     injectManifest?: InjectManifestOverrides;
+    /**
+     * A user-free page of the app (a route with `ssr: false`) to precache with the built files. Pass
+     * the same URL to `setupOfflineNavigation({ shellUrl })` in the service worker. Precached, it
+     * survives `clearCachesOnUserChange` (which keeps only the precache) and is fetched again exactly
+     * when the build changes: its revision is a hash of every other precached file.
+     */
+    shellUrl?: string;
 };
 export declare function createPwaPlugin(options?: CreatePwaPluginOptions): Plugin[];
 //# sourceMappingURL=index.d.ts.map

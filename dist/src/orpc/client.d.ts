@@ -10,7 +10,7 @@
  * Keys are oRPC's own, so these utils and `createTanstackQueryUtils(client)`
  * share one cache.
  */
-import type { ClientContext, NestedClient } from '@orpc/client';
+import type { ClientContext, ClientLink, NestedClient } from '@orpc/client';
 import type { RPCLinkOptions } from '@orpc/client/fetch';
 import type { AnyContractRouter, ContractProcedure, ContractRouterClient, ErrorFromErrorMap, InferSchemaInput, InferSchemaOutput } from '@orpc/contract';
 import type { GeneralUtils, ProcedureUtils } from '@orpc/tanstack-query';
@@ -70,6 +70,28 @@ export declare function createORPCReact<const C extends AnyContractRouter, TCtx 
     client: ContractRouterClient<C, TCtx>;
     orpc: OrpcUtils<C, ClientContextOf<ContractRouterClient<C, TCtx>>>;
 };
+/**
+ * A link that serves a server render in-process and the browser over HTTP, so one oRPC client (and one
+ * set of query keys) works in route loaders on both sides.
+ *
+ * During a server render `requestRpc()` returns the request's in-process client (`context.rpc`, already
+ * bound to the visitor's cookie), and the call goes straight to it: no HTTP round trip to the app's own
+ * `/api` mount, and no cookie forwarding. In the browser it returns `null` (or `undefined`) and `browser`
+ * makes the call. `requestRpc` may also return a promise of the client, for an app that builds it per
+ * request on demand (a gateway's `rpc.client(headers)`). Build `requestRpc` in the app with
+ * `createIsomorphicFn` so the server branch never reaches the browser bundle:
+ *
+ * @example
+ * const requestRpc = createIsomorphicFn()
+ *   .server(() => getGlobalStartContext()?.rpc ?? null)
+ *   .client(() => null);
+ * const link = isomorphicRpcLink({ requestRpc, browser: new RPCLink({ url: '/api/orpc' }) });
+ * export const rpcClient: ContractRouterClient<typeof rpcContract> = createORPCClient(link);
+ */
+export declare function isomorphicRpcLink<TCtx extends ClientContext>(options: {
+    readonly requestRpc: () => unknown;
+    readonly browser: ClientLink<TCtx>;
+}): ClientLink<TCtx>;
 /**
  * Gets the base URL for oRPC based on environment.
  *

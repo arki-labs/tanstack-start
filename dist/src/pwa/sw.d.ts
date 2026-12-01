@@ -48,6 +48,14 @@ export type OfflineNavigationOptions = {
      * @default true
      */
     takeControl?: boolean;
+    /**
+     * A user-free page of the app (a route with `ssr: false`) served for any navigation that fails and
+     * was never cached, at the asked URL: the client router renders that URL from what the device keeps
+     * (a persisted query cache). Without it such a navigation redirects to `fallbackUrl`. Read from
+     * the precache: pass the same URL to `createPwaPlugin({ shellUrl })`, which precaches it with the
+     * build, so it outlives `clearCachesOnUserChange` and is refreshed on every service worker update.
+     */
+    shellUrl?: string;
 };
 /**
  * Register an offline-capable handler for document navigations.
